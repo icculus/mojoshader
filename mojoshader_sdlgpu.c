@@ -35,6 +35,21 @@ typedef struct SDL_ShaderCross_SPIRV_Info
 
 typedef struct SDL_ShaderCross_GraphicsShaderMetadata SDL_ShaderCross_GraphicsShaderMetadata;
 
+#ifdef __EMSCRIPTEN__
+
+extern SDL_GPUShaderFormat SDLCALL SDL_ShaderCross_GetSPIRVShaderFormats(void);
+extern SDL_ShaderCross_GraphicsShaderMetadata SDLCALL *SDL_ShaderCross_ReflectGraphicsSPIRV(
+    const Uint8 *bytecode,
+    size_t bytecode_size,
+    SDL_PropertiesID props);
+extern SDL_GPUShader SDLCALL *SDL_ShaderCross_CompileGraphicsShaderFromSPIRV(
+    SDL_GPUDevice *device,
+    const SDL_ShaderCross_SPIRV_Info *info,
+    const SDL_ShaderCross_GraphicsShaderMetadata *metadata,
+    SDL_PropertiesID props);
+
+#else
+
 typedef SDL_GPUShaderFormat (SDLCALL *PFN_SDL_ShaderCross_GetSPIRVShaderFormats)(void);
 typedef SDL_ShaderCross_GraphicsShaderMetadata *(SDLCALL *PFN_SDL_ShaderCross_ReflectGraphicsSPIRV)(
     const Uint8 *bytecode,
@@ -58,6 +73,8 @@ static PFN_SDL_ShaderCross_CompileGraphicsShaderFromSPIRV SDL_ShaderCross_Compil
 #else
 #define SDL_SHADERCROSS_LIB_NAME "libSDL3_shadercross.so.0"
 #endif
+
+#endif /* __EMSCRIPTEN__ */
 
 /* Max entries for each register file type */
 #define MAX_REG_FILE_F 8192
@@ -295,6 +312,7 @@ unsigned int MOJOSHADER_sdlGetShaderFormats(void)
         ret |= SDL_ShaderCross_GetSPIRVShaderFormats();
     else
     {
+#ifndef __EMSCRIPTEN__
         // We only care about this on Windows, hardcode the DLL name :shrug:
         SDL_shadercross_lib = SDL_LoadObject(SDL_SHADERCROSS_LIB_NAME);
         if (SDL_shadercross_lib != NULL)
@@ -308,6 +326,7 @@ unsigned int MOJOSHADER_sdlGetShaderFormats(void)
             SDL_UnloadObject(SDL_shadercross_lib);
             SDL_shadercross_lib = NULL;
         } // if
+#endif /* !__EMSCRIPTEN__ */
     } // else
     return ret;
 } // MOJOSHADER_sdlGetShaderFormats
@@ -336,8 +355,9 @@ MOJOSHADER_sdlContext *MOJOSHADER_sdlCreateContext(
     resultCtx->free_fn = f;
     resultCtx->malloc_data = malloc_d;
 
-        resultCtx->profile = (shader_format == SDL_GPU_SHADERFORMAT_SPIRV) ? "spirv" : "metal";
+    resultCtx->profile = (shader_format == SDL_GPU_SHADERFORMAT_SPIRV) ? "spirv" : "metal";
 
+#ifndef __EMSCRIPTEN__
     // We only care about ShaderCross if the device doesn't natively support the profile
     if (!(SDL_GetGPUShaderFormats(device) & shader_format))
     {
@@ -358,6 +378,7 @@ MOJOSHADER_sdlContext *MOJOSHADER_sdlCreateContext(
             );
         } // if
     } // if
+#endif /* !__EMSCRIPTEN__ */
 
     return resultCtx;
 
@@ -378,6 +399,7 @@ void MOJOSHADER_sdlDestroyContext(
 ) {
     uint32_t i;
 
+#ifndef __EMSCRIPTEN__
     if (SDL_shadercross_lib != NULL)
     {
         SDL_ShaderCross_GetSPIRVShaderFormats = NULL;
@@ -386,6 +408,7 @@ void MOJOSHADER_sdlDestroyContext(
         SDL_UnloadObject(SDL_shadercross_lib);
         SDL_shadercross_lib = NULL;
     } // if
+#endif /* !__EMSCRIPTEN__ */
 
     if (ctx->linker_cache)
         hash_destroy(ctx->linker_cache, ctx);
